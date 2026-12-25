@@ -17,7 +17,7 @@ export class CameraRig {
     // 2.5D: a side view looking along -z (screen right = +x), up stays world up.
     this.heading = FLAT ? new V3(0, 0, -1) : new V3(1, 0, 0);
     this.subject = null; // the unit being aimed with, or a shell
-    this.elev = FLAT ? 12 : 24; // degrees above the subject's horizon
+    this.elev = FLAT ? 16 : 24; // degrees above the subject's horizon
     this.dist = FLAT ? 520 : 200;
     this.distGoal = this.dist;
     this.orbitYaw = 0;
@@ -82,7 +82,11 @@ export class CameraRig {
     const center = this.look.add(this.up.mul(12));
     // Keep the camera out of the rock: stop in front of the first solid point.
     let d = dist;
-    if (this.terrain) {
+    if (this.terrain && FLAT) {
+      // Side view: rock between the camera and the unit must not pull the camera in (that
+      // locked the zoom). Only keep the camera itself out of the rock.
+      while (d < MAX_DIST && this.terrain.isSolid(center.add(back.mul(d)))) d += 10;
+    } else if (this.terrain) {
       for (let t = 12; t < dist; t += 6) {
         const p = center.add(back.mul(t));
         if (this.terrain.isSolid(p)) { d = Math.max(24, t - 10); break; }
