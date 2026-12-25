@@ -45,9 +45,9 @@ export class Menu {
     soundText();
     L.add(sound, 1210, 24, 176, 60);
     L.add(button(t('เต็มจอ'), '', () => app.fullscreen()), 1400, 24, 176, 60);
-    const sw = button(t('สลับเป็น 2D'), '', () => { location.href = '../'; });
+    const sw = button('2D', 'swap2d', () => { location.href = '../'; });
     sw.title = t('เปิดเวอร์ชัน 2D แบบเดิม');
-    L.add(sw, 1020, 24, 176, 60);
+    L.add(sw, 1094, 24, 106, 60);
     STAGE_ORDER.forEach((id, i) => {
       const st = STAGES[id];
       const b = button('', 'stage', () => this._start(id));

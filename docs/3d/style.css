@@ -108,3 +108,4 @@ body.cjk .btn.opt { font-size: 14px; }
   font: 20px sans-serif; align-items: center; justify-content: center; text-align: center; padding: 24px;
 }
 @media (orientation: portrait) and (pointer: coarse) { #rotate-hint { display: flex; } }
+.btn.swap2d { font-size: 26px; color: rgb(140, 217, 255); }
