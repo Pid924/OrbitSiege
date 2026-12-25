@@ -21,8 +21,8 @@ var online_panel: Control  # rebuilt whenever the connection state changes
 var online_mode := ""  # "", "join" (typing a code)
 var join_code := ""
 
-## Flag taps in this order switch debug mode on or off: Thai Dutch Thai German, twice.
-const DEBUG_CODE := ["th", "nl", "th", "de", "th", "nl", "th", "de"]
+## Flag taps in this order switch debug mode on or off: Dutch Thai German Thai, twice.
+const DEBUG_CODE := ["nl", "th", "de", "th", "nl", "th", "de", "th"]
 static var flag_taps: Array = []
 
 
