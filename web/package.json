@@ -1,0 +1,18 @@
+{
+  "name": "orbit-siege",
+  "private": true,
+  "version": "3.0.0",
+  "type": "module",
+  "description": "Turn-based space artillery game (three.js)",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --watch",
+    "test": "node test/headless.mjs drift 1 && node test/headless.mjs orbit 2"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
