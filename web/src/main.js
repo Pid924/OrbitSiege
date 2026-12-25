@@ -1,7 +1,7 @@
 // App: owns the canvas, the renderer and one scene at a time (menu or match).
 // The match runs at a fixed 60 ticks per second; rendering runs at the screen's rate.
 import { Match } from './match.js';
-import { BotController, RemoteController } from './bot.js';
+import { BotController, RemoteController, newBotFrame } from './bot.js';
 import { PlayerController } from './player.js';
 import { Renderer } from './render.js';
 import { CameraRig } from './camera.js';
@@ -177,6 +177,7 @@ class App {
       if (running) {
         this.acc += delta;
         let n = 0;
+        newBotFrame();
         while (this.acc >= TICK && n < MAX_TICKS_PER_FRAME) { m.physicsTick(); this.acc -= TICK; n++; }
         if (n === MAX_TICKS_PER_FRAME) this.acc = 0;
         m.frameUpdate(GUIDE_OPTIONS[S.guide][1]);

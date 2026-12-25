@@ -245,9 +245,15 @@ export class Renderer {
       return;
     }
     if (!ter.dirty.size) return;
+    // Rebuild changed chunks within a time slice; the rest wait for the next frames,
+    // so a big blast does not freeze the screen.
     const X = ter.chunksX, Y = ter.chunksY;
-    for (const key of ter.dirty) this._remesh(key % X, Math.floor(key / X) % Y, Math.floor(key / (X * Y)));
-    ter.dirty.clear();
+    const t0 = performance.now();
+    for (const key of ter.dirty) {
+      this._remesh(key % X, Math.floor(key / X) % Y, Math.floor(key / (X * Y)));
+      ter.dirty.delete(key);
+      if (performance.now() - t0 > 6) break;
+    }
   }
 
   // --- Per-frame sync ------------------------------------------------------------------

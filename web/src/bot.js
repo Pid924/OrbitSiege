@@ -16,6 +16,11 @@ export const MAX_WALK_TIME = 2.6;
 
 const State = { IDLE: 0, WAIT: 1, WALK: 2, SEARCH: 3, AIM: 4, CHARGE: 5 };
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+// Shot search time per rendered frame, shared by every tick in that frame: on a slow screen
+// several ticks run per frame, and without this cap the search alone would stall the frame.
+const FRAME_CAP_MS = 7;
+let frameSpent = 0;
+export function newBotFrame() { frameSpent = 0; }
 
 export class BotController {
   constructor(seed = (Math.random() * 4294967296) >>> 0, budgetMs = FRAME_BUDGET_MS) {
@@ -177,12 +182,14 @@ export class BotController {
     const g = this.game, u = this.unit;
     const start = now();
     const targets = g.unitHitPoints();
-    while (this.candidates.length && now() - start < this.budget) {
+    const allowed = this.budget > 1e6 ? this.budget : Math.min(this.budget, FRAME_CAP_MS - frameSpent);
+    while (this.candidates.length && now() - start < allowed) {
       const c = this.candidates.pop();
       const pitch = g.clampPitch(c[1]);
       const score = this._scoreShot(c[0], pitch, c[2], targets);
       if (score < this.best_score) { this.best_score = score; this.best_facing = c[0]; this.best_pitch = pitch; this.best_power = c[2]; }
     }
+    frameSpent += now() - start;
     if (this.candidates.length) return;
     if (this.best_score > GOOD_SHOT && !this.walked_for_aim && u.rooted_turns === 0) {
       // No good shot from here: take a few steps (toward the enemy, or the other way) and look again.
