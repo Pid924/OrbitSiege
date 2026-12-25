@@ -6,8 +6,8 @@ import { net, State } from '../net.js';
 import { Layer, el, button } from './dom.js';
 import { showHowTo, helpSeen } from './howto.js';
 
-// Flag taps in this order switch debug mode on or off: Thai Dutch Thai German, twice.
-const DEBUG_CODE = ['th', 'nl', 'th', 'de', 'th', 'nl', 'th', 'de'];
+// Flag taps in this order switch debug mode on or off: Dutch Thai German Thai, twice.
+const DEBUG_CODE = ['nl', 'th', 'de', 'th', 'nl', 'th', 'de', 'th'];
 const flagTaps = [];
 
 export class Menu {
