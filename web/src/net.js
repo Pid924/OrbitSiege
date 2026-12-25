@@ -5,7 +5,8 @@
 // Local test: ?peerhost=127.0.0.1&peerport=9000 uses a self-run `peer` server.
 
 export const State = { OFF: 0, WAITING: 1, CONNECTING: 2, CONNECTED: 3, CLOSED: 4, FAILED: 5 };
-const PREFIX = 'orbitsiege3d-v1-'; // not the 2D game's rooms: the two versions cannot play together
+// Not the 2D game's rooms (nor the 360° 3D test's): versions cannot play together.
+const PREFIX = new URLSearchParams(location.search).has('full3d') ? 'orbitsiege3d-v1-' : 'orbitsiege25d-v1-';
 const CONNECT_TIMEOUT = 20;
 
 class Net {

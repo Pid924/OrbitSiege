@@ -1,7 +1,7 @@
 // Read-only view of the match: turn info, solar wind, weapon picker, power and team HP.
 // Weapon cards are clickable, but clicks still go through match commands.
 import * as Weapons from '../weapons.js';
-import { STAGES, VERSION, S, useTouch } from '../settings.js';
+import { STAGES, VERSION, S, useTouch, FLAT } from '../settings.js';
 import { t } from '../i18n.js';
 import { Layer, el, button } from './dom.js';
 import { TouchControls } from './touch.js';
@@ -33,7 +33,8 @@ export class Hud {
     this.help = lbl(16, 874, 13, 'dim nowrap');
     this.help.textContent = this.touch
       ? t('ลากนิ้ว = หมุนกล้อง  สองนิ้ว = ซูม')
-      : t('W/S เดิน  A/D หัน  ↑/↓ ยกปืน  Space ชาร์จ/ยิง  Q/E อาวุธ  Enter ข้ามตา  ลากเมาส์ = หมุนกล้อง');
+      : FLAT ? t('A/D เดิน  W/S หมุนปืน  Space ชาร์จ/ยิง  Q/E อาวุธ  Enter ข้ามตา  ลากเมาส์ = หมุนกล้อง')
+        : t('W/S เดิน  A/D หัน  ↑/↓ ยกปืน  Space ชาร์จ/ยิง  Q/E อาวุธ  Enter ข้ามตา  ลากเมาส์ = หมุนกล้อง');
 
     const tb = this.touch;
     this.pauseBtn = L.add(button(tb ? t('หยุด') : t('หยุด') + ' (P)', tb ? 'big' : '', () => this.pause.setPaused(true)),

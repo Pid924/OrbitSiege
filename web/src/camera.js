@@ -3,6 +3,7 @@
 // +- zoom. On a planet the camera's "up" follows the planet's surface.
 import * as THREE from 'three';
 import { V3, Y_UP, clamp, lerp } from './util.js';
+import { FLAT } from './settings.js';
 
 export const MIN_DIST = 50;
 export const MAX_DIST = 2200;
@@ -13,11 +14,12 @@ export class CameraRig {
     this.target = new V3();
     this.look = new V3();
     this.up = Y_UP.clone();
-    this.heading = new V3(1, 0, 0);
+    // 2.5D: a side view looking along -z (screen right = +x), up stays world up.
+    this.heading = FLAT ? new V3(0, 0, -1) : new V3(1, 0, 0);
     this.subject = null; // the unit being aimed with, or a shell
-    this.elev = 24; // degrees above the subject's horizon
-    this.dist = 200;
-    this.distGoal = 200;
+    this.elev = FLAT ? 12 : 24; // degrees above the subject's horizon
+    this.dist = FLAT ? 520 : 200;
+    this.distGoal = this.dist;
     this.orbitYaw = 0;
     this.shake = 0;
     this.physics = null;
@@ -38,13 +40,14 @@ export class CameraRig {
   follow(pos, subject = null, reset = false) {
     this.target = pos;
     this.subject = subject;
-    if (reset) { this.orbitYaw = 0; this.elev = 24; }
+    if (reset && !FLAT) { this.orbitYaw = 0; this.elev = 24; }
   }
 
   zoomStep(f) { this.distGoal = clamp(this.distGoal / f, MIN_DIST, MAX_DIST); }
   drag(dx, dy) {
     this.orbitYaw -= dx * 0.006;
     this.elev = clamp(this.elev + dy * 0.25, -8, 85);
+    if (FLAT) { this.orbitYaw = clamp(this.orbitYaw, -0.7, 0.7); this.elev = clamp(this.elev, -20, 50); }
   }
 
   // Heading of the view on the ground plane (for the wind arrow).
@@ -55,13 +58,14 @@ export class CameraRig {
     if (!ph) return;
     const k = Math.min(1, delta * 5);
     // Charging: rise a little and pull back so the landing marker ahead is easier to read.
-    const aiming = this.focus && this.subject && this.subject.facing;
+    const aiming = this.focus && this.subject && this.subject.facing && !FLAT;
     this.focusBlend = clamp(this.focusBlend + (aiming ? delta * 2 : -delta * 2), 0, 1);
     const target = this.target;
     this.look = this.look.lerp(target, this.subject && !this.subject.facing ? Math.min(1, delta * 9) : k);
-    const wantUp = ph.upAt(this.look);
+    const wantUp = FLAT ? Y_UP : ph.upAt(this.look);
     this.up = this.up.lerp(wantUp, Math.min(1, delta * 3)).norm();
-    if (this.subject && this.subject.facing) {
+    if (FLAT) this.heading = new V3(0, 0, -1);
+    else if (this.subject && this.subject.facing) {
       const f = this.subject.facing.onPlane(this.up, this.heading);
       const ang = this.heading.onPlane(this.up, f).signedAngle(f, this.up);
       this.heading = this.heading.onPlane(this.up, f).rotatedAround(this.up, ang * Math.min(1, delta * 4));

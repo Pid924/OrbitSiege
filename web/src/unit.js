@@ -75,11 +75,27 @@ export class Unit {
   aimDir() { return this.dirFor(this.facing, this.pitch); }
   right() { return this.facing.cross(this.up).norm(); }
 
-  setFacing(f) { this.facing = f.onPlane(this.up, this.facing); }
+  setFacing(f) {
+    if (this.physics.plane_z !== null) f = new V3(f.x, f.y, 0);
+    this.facing = f.onPlane(this.up, this.facing);
+  }
+
+  // 2.5D: back onto the play plane (guards against rounding drift).
+  _toPlane() {
+    const z = this.physics.plane_z;
+    if (z === null) return;
+    if (this.position.z !== z) this.position = new V3(this.position.x, this.position.y, z);
+    if (this.velocity.z !== 0) this.velocity = new V3(this.velocity.x, this.velocity.y, 0);
+    if (this.facing.z !== 0) {
+      const f = new V3(this.facing.x, this.facing.y, 0);
+      if (f.lenSq() > 1e-9) this.facing = f.norm();
+    }
+  }
 
   tick(dt) {
     if (!this.alive) return;
     const ph = this.physics, ter = this.terrain;
+    this._toPlane();
     this.up = ph.upAt(this.position);
     this.facing = this.facing.onPlane(this.up);
     if (this.grounded && !ter.isSolid(this.position.sub(this.up.mul(2)))) this.grounded = false;
@@ -121,6 +137,7 @@ export class Unit {
   walk(dir, dt, safe = false) {
     if (!this.grounded || !this.alive || dir === 0 || this.rooted_turns > 0) return;
     const ter = this.terrain, up = this.up, start = this.position;
+    this._toPlane();
     let next = this.position.add(this.facing.mul(dir * WALK_SPEED * this.walk_mult * dt));
     let climbed = 0;
     while (ter.isSolid(next) && climbed < CLIMB) { next = next.add(up); climbed++; }

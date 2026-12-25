@@ -3,6 +3,7 @@
 // Each sample also keeps a colour, so craters show the darker rock underneath.
 import { V3, Color, clamp, lerp, TAU, dsin, dcos, datan2 } from './util.js';
 import { Noise } from './noise.js';
+import { FLAT, FLAT_SLAB } from './settings.js';
 
 export const VS = 10; // spacing of the density samples in world units
 export const CHUNK = 16; // cells per mesh chunk along each axis
@@ -110,14 +111,15 @@ export class Terrain {
       // A jittered grid of islands with gaps between them.
       const cell = cfg.island_radius.y * 2 + cfg.gap.y;
       // An even number of columns, so both halves of the map (one per team) get the same islands.
-      const cols = Math.max(2, 2 * Math.round(S.x / cell / 2)), lines = Math.max(2, Math.round(S.z / cell));
+      const cols = Math.max(2, 2 * Math.round(S.x / cell / 2)), lines = FLAT ? 1 : Math.max(2, Math.round(S.z / cell));
       const cw = S.x / cols, ch = S.z / lines;
       const shift = tier % 2 ? 0.5 : 0; // stacked rows do not line up
       const half = S.x / 2;
       for (let a = 0; a < cols; a++) {
         for (let b = 0; b < lines; b++) {
-          const r = Math.min(rng.randfRange(cfg.island_radius.x, cfg.island_radius.y), Math.min(cw, ch) / 2 - cfg.gap.x / 2);
-          const room = Math.max(0, Math.min(cw, ch) / 2 - r - cfg.gap.x / 2);
+          const lim = FLAT ? cw : Math.min(cw, ch); // 2.5D: one row, sized by the column width only
+          const r = Math.min(rng.randfRange(cfg.island_radius.x, cfg.island_radius.y), lim / 2 - cfg.gap.x / 2);
+          const room = Math.max(0, lim / 2 - r - cfg.gap.x / 2);
           let cx = (a + 0.5 + shift) * cw + rng.randfRange(-room, room);
           let cz = (b + 0.5 + shift * 0.6) * ch + rng.randfRange(-room, room);
           // Keep each island on its own half (wrapping the shifted rows back in).
@@ -125,9 +127,10 @@ export class Terrain {
           const left = (a + 0.5) * cw < half;
           cx = left ? clamp(cx, r + 20, half - r * 0.4) : clamp(cx, half + r * 0.4, S.x - r - 20);
           if (cz > S.z) cz -= S.z;
-          cz = clamp(cz, r + 20, S.z - r - 20);
+          cz = FLAT ? S.z / 2 : clamp(cz, r + 20, S.z - r - 20);
           let top = rowBase >= 0 ? rowBase + rng.randfRange(-0.02, 0.02) * S.y : rng.randfRange(0.5, 0.64) * S.y;
           const island = { cx, cz, r, top, depth: rng.randfRange(cfg.depth.x, cfg.depth.y), tier, off: rng.randf() * 50 };
+          island.rz = FLAT ? Math.min(r, FLAT_SLAB) : r; // 2.5D: thinner across the view
           if (cfg.terrace) this._addTerraces(island, rng, cfg);
           this._paintIsland(island, surface, jag, shape, speck, palette);
           islands.push(island);
@@ -140,7 +143,7 @@ export class Terrain {
     if (!cfg.tiers) {
       const count = skyRocks ? islands.length * skyRocks : Math.round(islands.length * 0.6);
       for (let k = 0; k < count; k++) {
-        const c = new V3(rng.randfRange(60, S.x - 60), rng.randfRange(0.72, 0.9) * S.y, rng.randfRange(60, S.z - 60));
+        const c = new V3(rng.randfRange(60, S.x - 60), rng.randfRange(0.72, 0.9) * S.y, FLAT ? S.z / 2 : rng.randfRange(60, S.z - 60));
         this._paintRock(c, rng.randfRange(18, 34), speck, rockPalette);
       }
     }
@@ -172,7 +175,7 @@ export class Terrain {
 
   // Top and bottom height of an island column, or null outside it.
   islandColumn(island, x, z, surface, jag, shape) {
-    const dx = x - island.cx, dz = z - island.cz;
+    const dx = x - island.cx, dz = (z - island.cz) * island.r / (island.rz || island.r);
     const dist = Math.sqrt(dx * dx + dz * dz);
     const ang = datan2(dz, dx);
     const R = island.r * (1 + 0.16 * shape.get2d(dcos(ang) * 1.6 + island.off, dsin(ang) * 1.6));
@@ -218,7 +221,9 @@ export class Terrain {
         const x = i * VS, z = k * VS;
         const top = slab.top + 30 * surface.get2d(x, z);
         const bottom = slab.top - 20 - slab.depth - 14 * jag.get2d(x, z);
-        this._paintColumn(i, k, top, bottom, 1e9, speck, palette);
+        const side = FLAT ? FLAT_SLAB - Math.abs(z - this.size.z / 2) : 1e9;
+        if (side < -VS) continue;
+        this._paintColumn(i, k, top, bottom, side, speck, palette);
       }
     }
   }

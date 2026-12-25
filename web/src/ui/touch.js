@@ -4,6 +4,7 @@
 import * as Weapons from '../weapons.js';
 import { t } from '../i18n.js';
 import { el, button } from './dom.js';
+import { FLAT } from '../settings.js';
 
 export class TouchControls {
   constructor(layer, game, player, hud) {
@@ -18,10 +19,15 @@ export class TouchControls {
     this.root = el('div', 'touch');
     layer.root.appendChild(this.root);
     const add = (e, x, y, w, h) => layer.add(e, x, y, w, h, 'third', null) && this.root.appendChild(e);
-    add(this._hold('arrow a-up', '', (on) => set('touch_walk', on ? 1 : 0)), 150, 620, 116, 112);
-    add(this._hold('arrow a-dn', '', (on) => set('touch_walk', on ? -1 : 0)), 150, 758, 116, 112);
-    add(this._hold('arrow a-l', '', (on) => set('touch_turn', on ? -1 : 0)), 22, 700, 120, 120);
-    add(this._hold('arrow a-r', '', (on) => set('touch_turn', on ? 1 : 0)), 274, 700, 120, 120);
+    if (FLAT) { // 2.5D: walk left/right, like the 2D game
+      add(this._hold('arrow a-l', '', (on) => set('touch_walk', on ? -1 : 0)), 24, 742, 124, 124);
+      add(this._hold('arrow a-r', '', (on) => set('touch_walk', on ? 1 : 0)), 160, 742, 124, 124);
+    } else {
+      add(this._hold('arrow a-up', '', (on) => set('touch_walk', on ? 1 : 0)), 150, 620, 116, 112);
+      add(this._hold('arrow a-dn', '', (on) => set('touch_walk', on ? -1 : 0)), 150, 758, 116, 112);
+      add(this._hold('arrow a-l', '', (on) => set('touch_turn', on ? -1 : 0)), 22, 700, 120, 120);
+      add(this._hold('arrow a-r', '', (on) => set('touch_turn', on ? 1 : 0)), 274, 700, 120, 120);
+    }
     add(this._hold('arrow a-up', '', (on) => set('touch_aim', on ? 1 : 0)), 1262, 612, 120, 116);
     add(this._hold('arrow a-dn', '', (on) => set('touch_aim', on ? -1 : 0)), 1262, 750, 120, 116);
     add(this._hold('fire', t('ยิง'), (on) => set('touch_fire', on)), 1396, 684, 180, 180);

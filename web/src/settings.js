@@ -47,6 +47,18 @@ export const STAGES = {
     hold_height: 320, // shells never climb more than this above the surface
   },
 };
+// 2.5D (default): the game plays on one flat plane like the 2D version (walk left/right, aim up/down),
+// drawn in 3D with depth. Island maps become long thick slabs; the planet stays a ball. ?full3d = 360° mode.
+export const FLAT = !hasParam('full3d');
+export const FLAT_DEPTH = 320; // world depth (z) of island maps in 2.5D
+export const FLAT_SLAB = 120; // half thickness of the islands across the view
+if (FLAT) {
+  for (const id in STAGES) {
+    const st = STAGES[id];
+    if (st.kind === 'islands') st.size = new V3(st.size.x * 2, st.size.y, FLAT_DEPTH);
+  }
+}
+
 export const STAGE_ORDER = ['drift', 'titan', 'orbit', 'reef', 'cliffs', 'tiers'];
 
 // How much of the predicted flight path the human player sees, in seconds of flight.

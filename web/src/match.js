@@ -4,7 +4,7 @@
 import { V, V3, Box3, Color, RNG, INF, PI, TAU, Y_UP, clamp, degToRad, radToDeg, posmod, roundi, hashString, dcos, dsin } from './util.js';
 import { SpacePhysics, MAX_SPEED, UNIT_HIT_RADIUS } from './physics.js';
 import * as Weapons from './weapons.js';
-import { STAGES, S } from './settings.js';
+import { FLAT, STAGES, S } from './settings.js';
 import { Terrain } from './terrain.js';
 import { Unit } from './unit.js';
 import { Projectile } from './projectile.js';
@@ -128,6 +128,7 @@ export class Match {
     this.terrain = new Terrain();
     this.terrain.setSize(this.world_size);
     const ws = this.world_size;
+    this.physics.plane_z = FLAT ? ws.z / 2 : null;
     if (cfg.kind === 'islands') {
       this.abyss_y = ABYSS_HEIGHT;
       this.stars.abyss = true;
@@ -210,10 +211,11 @@ export class Match {
       let x, z;
       if (island.slab) {
         x = rng.randfRange(ws.x * (island.half ? 0.56 : 0.06), ws.x * (island.half ? 0.94 : 0.44));
-        z = rng.randfRange(ws.z * 0.06, ws.z * 0.94);
+        z = FLAT ? ws.z / 2 : rng.randfRange(ws.z * 0.06, ws.z * 0.94);
       } else {
         const a = rng.randf() * TAU, d = Math.sqrt(rng.randf()) * island.r * 0.75;
         x = island.cx + dcos(a) * d; z = island.cz + dsin(a) * d;
+        if (FLAT) { x = island.cx + rng.randfRange(-0.8, 0.8) * island.r; z = ws.z / 2; }
       }
       // Scan down from just above this island's top (rocks or rows higher up are skipped).
       const startY = island.top + (island.max_lift ?? 0) + 70;
@@ -287,7 +289,8 @@ export class Match {
       const center = planet.center, radius = planet.radius;
       // Upper half of the planet, which reads best with the camera above it.
       const z = this.rng.randfRange(0.15, 1), a = this.rng.randf() * TAU, r = Math.sqrt(1 - z * z);
-      const dir = new V3(r * dcos(a), z, r * dsin(a));
+      let dir = new V3(r * dcos(a), z, r * dsin(a));
+      if (FLAT) { const b = this.rng.randfRange(0.1, PI - 0.1); dir = new V3(dcos(b), dsin(b), 0); }
       const hit = this.terrain.raycast(center.add(dir.mul(radius * 1.4)), dir.neg(), radius * 1.4, 1);
       if (!hit) continue;
       const pos = hit.add(dir.mul(1));
@@ -376,7 +379,8 @@ export class Match {
   // Heading (a vector along the ground) and pitch from a command.
   _aim(u, cmd) {
     if (Array.isArray(cmd.facing) && cmd.facing.length === 3) {
-      const f = V3.from(cmd.facing);
+      let f = V3.from(cmd.facing);
+      if (FLAT) f = new V3(f.x, f.y, 0);
       if (f.lenSq() > 1e-9 && Number.isFinite(f.x + f.y + f.z)) u.setFacing(f.norm());
     }
     if (cmd.pitch !== undefined && Number.isFinite(Number(cmd.pitch))) u.pitch = this.clampPitch(Number(cmd.pitch));
@@ -434,8 +438,9 @@ export class Match {
   _launchOne(shot, offset) {
     const u = this.active_unit;
     this.sfx.play('fire');
-    const facing = offset !== 0 ? shot.facing.rotatedAround(u.up, offset).onPlane(u.up) : shot.facing;
-    const dir = u.dirFor(facing, shot.pitch);
+    // 2.5D: the fan opens up/down in the play plane instead of sideways.
+    const facing = offset !== 0 && !FLAT ? shot.facing.rotatedAround(u.up, offset).onPlane(u.up) : shot.facing;
+    const dir = u.dirFor(facing, FLAT ? shot.pitch + radToDeg(offset) : shot.pitch);
     const muzzle = u.position.add(u.up.mul(10)).add(dir.mul(14));
     const p = this._spawnProjectile(muzzle, dir.mul(shot.power * MAX_SPEED), shot.weapon);
     if (offset !== 0) p.wind_mult = Weapons.getDef(shot.weapon).side_wind_mult ?? 1.0;
@@ -628,7 +633,8 @@ export class Match {
       } else if (w.root_radius && u.team !== shooterTeam && d < w.root_radius) {
         u.rooted_turns = 1;
         // The net also spins the barrel: a random heading and angle, kept until the net wears off.
-        u.setFacing(u.facing.rotatedAround(u.up, this.rng.randf() * TAU));
+        if (FLAT) u.setFacing(u.facing.mul(this.rng.randf() < 0.5 ? -1 : 1));
+        else u.setFacing(u.facing.rotatedAround(u.up, this.rng.randf() * TAU));
         u.pitch = 90 - this.rng.randfRange(0, 160);
         this._floatText(this._above(c, 46), t('ติดตาข่าย!'), new Color(0.6, 0.85, 1.0));
       }
@@ -660,8 +666,8 @@ export class Match {
       const side0 = back.onPlane(back).cross(back).norm();
       for (let i = 0; i < count; i++) {
         // Somewhere in a cone of 1.1 rad around "back".
-        const axis = side0.rotatedAround(back, this.rng.randf() * TAU);
-        const dir = back.rotatedAround(axis, this.rng.randfRange(-1.1, 1.1));
+        const axis = FLAT ? new V3(0, 0, 1) : side0.rotatedAround(back, this.rng.randf() * TAU);
+        const dir = (FLAT ? new V3(back.x, back.y, 0).norm() : back).rotatedAround(axis, this.rng.randfRange(-1.1, 1.1));
         this._spawnProjectile(pos.add(dir.mul(6)), dir.mul(this.rng.randfRange(speed.x, speed.y)), 'bomblet', 0.05);
       }
     }
@@ -800,11 +806,11 @@ export class Match {
       if (this._crateLandsNear(start, target)) { pos = start; break; }
     }
     if (pos === null) {
-      if (!this.physics.planets.length) pos = new V3(rng.randfRange(80, ws.x - 80), ws.y + 200, rng.randfRange(80, ws.z - 80));
+      if (!this.physics.planets.length) pos = new V3(rng.randfRange(80, ws.x - 80), ws.y + 200, FLAT ? ws.z / 2 : rng.randfRange(80, ws.z - 80));
       else {
         const p = this.physics.planets[rng.randi() % this.physics.planets.length];
         const z = rng.randfRange(0.2, 1), a = rng.randf() * TAU, r = Math.sqrt(1 - z * z);
-        pos = p.center.add(new V3(r * dcos(a), z, r * dsin(a)).mul(p.radius + 260));
+        pos = p.center.add((FLAT ? new V3(dcos(a), Math.abs(dsin(a)), 0) : new V3(r * dcos(a), z, r * dsin(a))).mul(p.radius + 260));
       }
     }
     this.crates.push(new Crate(pos, kind, this.physics, this.terrain));
@@ -819,7 +825,7 @@ export class Match {
     ghost.setup(-1, 0, '', new Color(1, 1, 1), this.physics, this.terrain);
     for (const u of this.units) {
       if (!u.alive || !u.grounded) continue;
-      for (let k = 0; k < 8; k++) {
+      for (let k = 0; k < 8; k += FLAT ? 4 : 1) {
         ghost.position = u.position;
         ghost.up = this.physics.upAt(u.position);
         ghost.facing = u.facing.rotatedAround(ghost.up, k * TAU / 8).onPlane(ghost.up);
@@ -1093,7 +1099,7 @@ export class Match {
     const u = this.active_unit;
     this.current_team = u.team;
     const wa = this.rng.randf() * TAU;
-    this.physics.wind = new V3(dcos(wa), 0, dsin(wa)).mul(this.rng.randfRange(0, MAX_WIND));
+    this.physics.wind = new V3(dcos(wa), 0, FLAT ? 0 : dsin(wa)).mul(this.rng.randfRange(0, MAX_WIND));
     u.is_active = true;
     this.sfx.play('turn');
     u.tilt = u.groundTilt();

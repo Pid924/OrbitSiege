@@ -4,7 +4,10 @@
 import * as Weapons from './weapons.js';
 import { AIM_OPTIONS, CHARGE_OPTIONS, S } from './settings.js';
 import { pressed } from './input.js';
-import { clamp, lerp, posmod } from './util.js';
+import { V3, clamp, lerp, posmod } from './util.js';
+import { FLAT } from './settings.js';
+
+const Z = new V3(0, 0, 1);
 
 export const TURN_MULT = 1.6; // turning is a bit faster than raising the barrel
 
@@ -36,6 +39,7 @@ export class PlayerController {
   physicsTick(delta) {
     const g = this.game, u = this.unit;
     if (u === null || !g.isTurnOf(this.team) || this.skip_sent) return;
+    if (FLAT) { this._flatTick(delta); return; }
     let walk = 0;
     if (pressed('KeyW')) walk += 1;
     if (pressed('KeyS')) walk -= 1;
@@ -76,6 +80,39 @@ export class PlayerController {
     } else if (this.charging) {
       this.charging = false;
       // Online the shot uses the barrel as it is when the command lands (after our aim commands).
+      this.cmd({ type: 'fire', facing: u.facing.arr(), pitch: u.pitch, power: this.charge, current: g.net !== null });
+    }
+  }
+
+  // 2.5D, like the 2D game: A/D (or left/right) walk and turn that way, W/S (or up/down) raise the barrel.
+  _flatTick(delta) {
+    const g = this.game, u = this.unit;
+    let side = 0, aim = 0;
+    if (pressed('KeyA', 'ArrowLeft')) side -= 1;
+    if (pressed('KeyD', 'ArrowRight')) side += 1;
+    if (pressed('KeyW', 'ArrowUp')) aim += 1;
+    if (pressed('KeyS', 'ArrowDown')) aim -= 1;
+    side = clamp(side + this.touch_walk, -1, 1);
+    aim = clamp(aim + this.touch_aim, -1, 1);
+    if (aim === 0 || g.net === null) this.pred_pitch = u.pitch;
+    if (side !== 0 && !this.charging) {
+      const want = u.up.cross(Z).norm().mul(side); // screen right is +x on the ground
+      if (want.dot(u.facing) < 0.5) this.cmd({ type: 'aim', facing: want.arr() });
+      this.cmd({ type: 'walk', dir: 1 });
+    }
+    if (aim !== 0) {
+      let speed = AIM_OPTIONS[S.aim_speed][1];
+      if (pressed('ShiftLeft', 'ShiftRight') || this.touch_fine) speed *= 0.25;
+      if (this.charging) speed *= lerp(1, 0.25, this.charge);
+      this.pred_pitch = g.clampPitch(this.pred_pitch + aim * speed * delta * 180 / Math.PI);
+      this.cmd({ type: 'aim', pitch: this.pred_pitch });
+    }
+    if (pressed('Space') || this.touch_fire) {
+      this.charging = true;
+      this.charge = Math.min(1, this.charge + delta / CHARGE_OPTIONS[S.charge_speed][1]);
+      this.cmd({ type: 'charge', value: this.charge });
+    } else if (this.charging) {
+      this.charging = false;
       this.cmd({ type: 'fire', facing: u.facing.arr(), pitch: u.pitch, power: this.charge, current: g.net !== null });
     }
   }

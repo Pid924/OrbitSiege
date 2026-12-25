@@ -1,5 +1,5 @@
 // Title screen: language flags, settings, stage list, online room.
-import { STAGES, STAGE_ORDER, GUIDE_OPTIONS, AIM_OPTIONS, CHARGE_OPTIONS, BOT_LEVELS, TOUCH_OPTIONS, VERSION, S, saveSettings } from '../settings.js';
+import { FLAT, STAGES, STAGE_ORDER, GUIDE_OPTIONS, AIM_OPTIONS, CHARGE_OPTIONS, BOT_LEVELS, TOUCH_OPTIONS, VERSION, S, saveSettings } from '../settings.js';
 import { t, LANGS, lang, setLang } from '../i18n.js';
 import { sfx } from '../sfx.js';
 import { net, State } from '../net.js';
@@ -24,7 +24,7 @@ export class Menu {
       return L.add(e, 0, y, 1600, size + 20, 'fullw');
     };
     label('ORBIT SIEGE', 70, 84, 'title');
-    label(t('เกมยิงปืนใหญ่ผลัดตาในอวกาศ  ·  ตั้งค่าแล้วเลือกด่านเพื่อเริ่ม') + '  ·  3D', 185, 22);
+    label(t('เกมยิงปืนใหญ่ผลัดตาในอวกาศ  ·  ตั้งค่าแล้วเลือกด่านเพื่อเริ่ม') + (FLAT ? '  ·  2.5D' : '  ·  3D'), 185, 22);
     this._flags();
     this.opts = [];
     const opt = (x, cycle) => {

@@ -17,6 +17,7 @@ export class SpacePhysics {
     this.uniform_gravity = new V3(); // flat "fall = death" stages pull straight down
     this.wind = new V3();
     this.bounds = new Box3(-250, -250, -250, 2000, 2000, 2000);
+    this.plane_z = null; // 2.5D: everything moves on the plane z = plane_z
   }
 
   addPlanet(center, radius, hold = 0) {

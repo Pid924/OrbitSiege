@@ -3,7 +3,7 @@
 import { V3, RNG, INF, clamp, degToRad, sign } from './util.js';
 import { MAX_SPEED } from './physics.js';
 import * as Weapons from './weapons.js';
-import { BOT_LEVELS, S } from './settings.js';
+import { BOT_LEVELS, S, FLAT } from './settings.js';
 
 export const THINK_DELAY = 0.7;
 export const FRAME_BUDGET_MS = 6;
@@ -89,10 +89,13 @@ export class BotController {
     for (const e of g.units) {
       if (!e.alive || e.team === this.team) continue;
       const to = e.position.sub(u.position).onPlane(u.up, u.facing);
+      if (FLAT) continue;
       for (let d = -12; d <= 12; d += 4) headings.push(to.rotatedAround(u.up, degToRad(d)));
     }
+    // 2.5D: only two headings, forward and back along the plane (shots can curve around a planet).
+    if (FLAT) headings.push(u.facing, u.facing.neg());
     const r = g.levelRange();
-    const step = Math.max(5, (r.y - r.x) / 9);
+    const step = FLAT ? Math.max(2, (r.y - r.x) / 30) : Math.max(5, (r.y - r.x) / 9);
     for (const f of headings) {
       for (let p = r.x; p <= r.y + 0.01; p += step) {
         for (let pw = 30; pw <= 100; pw += 10) this.candidates.push([f, p, pw / 100]);
@@ -153,7 +156,7 @@ export class BotController {
         const yaw = u.facing.signedAngle(want, u.up);
         const dp = this.best_pitch - u.pitch;
         const stepDeg = step * 180 / Math.PI;
-        const facing = Math.abs(yaw) <= step ? want : u.facing.rotatedAround(u.up, sign(yaw) * step);
+        const facing = Math.abs(yaw) <= step || FLAT ? want : u.facing.rotatedAround(u.up, sign(yaw) * step);
         const pitch = Math.abs(dp) <= stepDeg ? this.best_pitch : u.pitch + sign(dp) * stepDeg;
         this.cmd({ type: 'aim', facing: facing.arr(), pitch });
         if (Math.abs(yaw) <= step && Math.abs(dp) <= stepDeg) this.state = State.CHARGE;
@@ -193,7 +196,7 @@ export class BotController {
     if (!this.refined && this.best_score < INF) {
       // Second pass: fine grid around the best coarse shot.
       this.refined = true;
-      for (let da = -4; da <= 4; da += 2) {
+      for (let da = FLAT ? 0 : -4; da <= (FLAT ? 0 : 4); da += 2) {
         const f = this.best_facing.rotatedAround(u.up, degToRad(da));
         for (let dp = -4; dp <= 4; dp += 2) {
           for (let dw = -5; dw <= 5; dw++) this.candidates.push([f, this.best_pitch + dp, clamp(this.best_power + dw * 0.01, 0.05, 1)]);
@@ -210,7 +213,7 @@ export class BotController {
     }
     if (u.rooted_turns > 0) { this.best_facing = u.facing; this.best_pitch = u.pitch; }
     else {
-      this.best_facing = this.best_facing.rotatedAround(u.up, degToRad(this.rng.randfn(0, this.angle_error_deg)));
+      if (!FLAT) this.best_facing = this.best_facing.rotatedAround(u.up, degToRad(this.rng.randfn(0, this.angle_error_deg)));
       this.best_pitch = g.clampPitch(this.best_pitch + this.rng.randfn(0, this.angle_error_deg));
     }
     this.best_power = clamp(this.best_power + this.rng.randfn(0, this.power_error), 0.05, 1);

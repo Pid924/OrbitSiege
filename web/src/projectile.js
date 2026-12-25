@@ -22,6 +22,10 @@ export class Projectile {
     const w = Weapons.getDef(this.weapon_id);
     const game = this.game, ph = game.physics;
     const h = dt / SP.SUBSTEPS;
+    if (ph.plane_z !== null) { // 2.5D: stay on the play plane
+      if (this.position.z !== ph.plane_z) this.position = new V3(this.position.x, this.position.y, ph.plane_z);
+      if (this.vel.z !== 0) this.vel = new V3(this.vel.x, this.vel.y, 0);
+    }
     for (let i = 0; i < SP.SUBSTEPS; i++) {
       if (this.done) break;
       this.age += h;
