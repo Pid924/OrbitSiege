@@ -259,12 +259,43 @@ export class Renderer {
         const net2 = net.clone();
         net2.scale.setScalar(1.4);
         model.root.add(net, net2);
+        // Team ring on the ground (HUD colours: gold = player, violet = rival), and a big
+        // arrow above the local player's own units that shows through the rock.
+        const teamCol = srgb(u.color);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(11, 14.5, 32), new THREE.MeshBasicMaterial({ color: teamCol, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.9;
+        model.root.add(ring);
+        let mine = null;
+        if (u.team === m.local_team && !m.autoplay) {
+          mine = new THREE.Group();
+          const mat = new THREE.MeshBasicMaterial({ color: teamCol, depthTest: false, transparent: true, opacity: 0.95 });
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(5, 9, 4), mat);
+          cone.rotation.x = Math.PI; // point down at the unit
+          const edge = new THREE.Mesh(new THREE.ConeGeometry(6.6, 11.5, 4), new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false, transparent: true, opacity: 0.7 }));
+          edge.rotation.x = Math.PI;
+          edge.renderOrder = 7; cone.renderOrder = 8;
+          mine.add(edge, cone);
+          this.scene.add(mine);
+        }
         this.scene.add(model.root, grave);
-        o = { ...model, grave, barrier, net, net2, bob: Math.random() * 3 };
+        o = { ...model, grave, barrier, net, net2, ring, mine, bob: Math.random() * 3 };
         this.unitObjs.set(u, o);
       }
       o.bob += delta;
       o.root.visible = u.alive;
+      if (o.mine) {
+        o.mine.visible = u.alive;
+        if (u.alive) {
+          // Keep the arrow about the same size on screen at any zoom.
+          const d = this.camera.position.distanceTo(v3(u.position));
+          const k = Math.min(4, Math.max(1, d / 300));
+          o.mine.position.copy(v3(u.position.add(u.up.mul(46 + 7 * k + Math.sin(o.bob * 3) * 2.5))));
+          o.mine.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v3(u.up));
+          o.mine.rotateY(o.bob * 1.5);
+          o.mine.scale.setScalar(k);
+        }
+      }
       o.grave.visible = !u.alive && u.position.y > m.abyss_y && !u.fell_into_core && m.physics.bounds.has(u.position);
       if (!u.alive) { this._orient(o.grave, u.position, u.up, u.facing); continue; }
       this._orient(o.root, u.position, u.up, u.facing);
@@ -526,7 +557,8 @@ export class Renderer {
       rect(x, y, bw, bh, new Color(0, 0, 0, 0.65));
       rect(x, y, bw * u.hp / u.MAX_HP, bh, u.suit);
       ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = s; ctx.strokeRect(x, y, bw, bh);
-      text(p.x, y - 4 * s, u.unit_name, 12, new Color(1, 1, 1, 0.92));
+      const own = u.team === m.local_team && !m.autoplay;
+      text(p.x, y - 4 * s, u.unit_name, own ? 14 : 12, own ? u.color : new Color(1, 1, 1, 0.92));
       let dx = x - 7 * s;
       const dot = (c) => { ctx.fillStyle = c.css(); ctx.beginPath(); ctx.arc(dx, y + bh / 2, 3.8 * s, 0, Math.PI * 2); ctx.fill(); dx -= 10 * s; };
       if (u.poison_turns > 0) dot(new Color(0.4, 1, 0.35));

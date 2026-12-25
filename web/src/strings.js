@@ -1662,4 +1662,7 @@ export const TABLE = {
 "W / S = เดินหน้า/ถอยหลัง   A / D = หันซ้าย/ขวา": ["W / S = walk forward/back   A / D = turn left/right", "W / S = vor/zurück   A / D = links/rechts drehen", "W / S = vooruit/achteruit   A / D = links/rechts draaien", "W / S = 前進/後退   A / D = 左/右に旋回", "W / S = 前进/后退   A / D = 左/右转"],
 "ลูกศรขึ้น/ลง = ยกปืนขึ้น/ลง (Shift = ละเอียด)": ["Up/down arrows = raise/lower barrel (Shift = fine)", "Pfeil hoch/runter = Rohr heben/senken (Umschalt = fein)", "Pijl op/neer = loop omhoog/omlaag (Shift = fijn)", "上/下キー = 砲身を上げる/下げる (Shift = 微調整)", "上/下方向键 = 抬高/放低炮管 (Shift = 微调)"],
 "ลากเมาส์ = หมุนกล้องดูรอบ ๆ": ["Drag the mouse = look around", "Maus ziehen = umsehen", "Muis slepen = rondkijken", "マウスドラッグ = 周りを見回す", "拖动鼠标 = 环顾四周"],
+"สลับเป็น 2D": ["Switch to 2D", "Zu 2D wechseln", "Naar 2D", "2Dに切り替え", "切换到2D"],
+"เปิดเวอร์ชัน 2D แบบเดิม": ["Open the original 2D version", "Die ursprüngliche 2D-Version öffnen", "De originele 2D-versie openen", "元の2D版を開く", "打开原来的2D版本"],
+"ตัวละครของเรามีลูกศรสีทองบนหัวและวงสีทองที่เท้า\nฝ่ายตรงข้ามมีวงสีม่วง": ["Your units have a gold arrow overhead and a gold ring\nat their feet; rivals have a violet ring", "Deine Figuren haben einen goldenen Pfeil und goldenen Ring;\nGegner haben einen violetten Ring", "Jouw eenheden hebben een gouden pijl en gouden ring;\ntegenstanders een paarse ring", "味方は頭上に金の矢印、足元に金の輪\n相手は紫の輪", "我方角色头顶有金色箭头、脚下有金色光圈\n对手是紫色光圈"],
 };
