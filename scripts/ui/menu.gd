@@ -102,14 +102,14 @@ func _ready() -> void:
 		full.pressed.connect(func():
 			JavaScriptBridge.eval("(function(){var d=document.documentElement;var p=d.requestFullscreen?d.requestFullscreen():(d.webkitRequestFullscreen?d.webkitRequestFullscreen():null);if(p&&p.then){p.then(function(){if(screen.orientation&&screen.orientation.lock){screen.orientation.lock('landscape').catch(function(){});}}).catch(function(){});}})()", true))
 		ui.add_child(full)
-		# The three.js 3D version lives in docs/3d/ next to this build.
+		# The three.js 2.5D version lives in docs/3d/ next to this build.
 		var three_d := Button.new()
-		three_d.text = "3D"
-		three_d.tooltip_text = "Orbit Siege 3D"
+		three_d.text = "2.5D"
+		three_d.tooltip_text = "Orbit Siege 2.5D"
 		three_d.position = Vector2(1094, 24)
 		three_d.size = Vector2(106, 60)
 		three_d.focus_mode = Control.FOCUS_NONE
-		three_d.add_theme_font_size_override("font_size", 26)
+		three_d.add_theme_font_size_override("font_size", 22)
 		three_d.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
 		three_d.pressed.connect(func(): JavaScriptBridge.eval("location.href='3d/'", true))
 		ui.add_child(three_d)
