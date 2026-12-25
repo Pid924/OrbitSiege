@@ -29,7 +29,9 @@ await page.screenshot({ path: prefix + '0.png' });
 let i = 1;
 for (const s of steps) {
   if (s.key) await page.keyboard.down(s.key);
+  if (s.down) await page.keyboard.down(s.down);
   if (s.wait) await page.waitForTimeout(s.wait);
+  if (s.shotHeld) await page.screenshot({ path: prefix + (i++) + '.png' });
   if (s.key) await page.keyboard.up(s.key);
   if (s.eval) console.log('eval:', JSON.stringify(await page.evaluate(s.eval)));
   if (s.click) await page.mouse.click(s.click[0], s.click[1]);

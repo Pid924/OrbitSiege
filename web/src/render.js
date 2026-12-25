@@ -176,6 +176,29 @@ export class Renderer {
     sc.add(this.guide);
     this.guideEnd = new THREE.Mesh(new THREE.TorusGeometry(7, 0.9, 6, 24), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6 }));
     sc.add(this.guideEnd);
+    // Landing marker: blast-size ring on the ground, a pulsing disc and a light beam,
+    // drawn over the rock so it shows even behind a hill.
+    const lm = this.landing = new THREE.Group();
+    const over = (mat, order) => { mat.depthTest = false; mat.depthWrite = false; mat.transparent = true; return order; };
+    const ringMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    this.landRing = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64), ringMat);
+    this.landRing.renderOrder = over(ringMat, 9);
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, opacity: 0.55 });
+    this.landEdge = new THREE.Mesh(new THREE.RingGeometry(1, 1.08, 64), edgeMat);
+    this.landEdge.renderOrder = over(edgeMat, 8);
+    const discMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, opacity: 0.25 });
+    this.landDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), discMat);
+    this.landDisc.renderOrder = over(discMat, 8);
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    this.landDot = new THREE.Mesh(new THREE.CircleGeometry(3, 20), dotMat);
+    this.landDot.renderOrder = over(dotMat, 10);
+    for (const o of [this.landRing, this.landEdge, this.landDisc, this.landDot]) { o.rotation.x = -Math.PI / 2; lm.add(o); }
+    const beamMat = new THREE.MeshBasicMaterial({ opacity: 0.35, blending: THREE.AdditiveBlending });
+    this.landBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 1, 10, 1, true), beamMat);
+    this.landBeam.renderOrder = over(beamMat, 8);
+    lm.add(this.landBeam);
+    lm.visible = false;
+    sc.add(lm);
     this.fan = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthTest: false }));
     this.fan.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 40), 3));
     this.fan.frustumCulled = false;
@@ -285,7 +308,7 @@ export class Renderer {
       o.bob += delta;
       o.root.visible = u.alive;
       if (o.mine) {
-        o.mine.visible = u.alive;
+        o.mine.visible = u.alive && !(u.is_active && m.aim_guide.charging);
         if (u.alive) {
           // Keep the arrow about the same size on screen at any zoom.
           const d = this.camera.position.distanceTo(v3(u.position));
@@ -477,6 +500,30 @@ export class Renderer {
       this.guideEnd.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v3(up));
       this.guideEnd.material.color.copy(c);
     }
+    const g2 = m.aim_guide, L = g2.landing;
+    this.landing.visible = !!L && !g2.miss;
+    if (L && !g2.miss) {
+      this.guideEnd.visible = false;
+      const up = m.physics.upAt(L);
+      this.landing.position.copy(v3(L.add(up.mul(1.5))));
+      this.landing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v3(up));
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * (g2.charging ? 9 : 4));
+      const r = Math.max(14, g2.radius);
+      const lit = c.clone().lerp(new THREE.Color(1, 1, 1), 0.35);
+      this.landRing.scale.setScalar(r); this.landEdge.scale.setScalar(r);
+      this.landDisc.scale.setScalar(r * (0.35 + 0.65 * pulse));
+      this.landRing.material.color.copy(lit);
+      this.landRing.material.opacity = g2.charging ? 0.95 : 0.6;
+      this.landDisc.material.color.copy(lit);
+      this.landDisc.material.opacity = (g2.charging ? 0.35 : 0.18) * (1 - 0.5 * pulse);
+      const d = this.camera.position.distanceTo(this.landing.position);
+      this.landDot.scale.setScalar(Math.max(1, d / 350));
+      const bh = g2.charging ? 160 : 90;
+      this.landBeam.scale.set(Math.max(1, d / 400), bh, Math.max(1, d / 400));
+      this.landBeam.position.y = bh / 2;
+      this.landBeam.material.color.copy(lit);
+      this.landBeam.material.opacity = g2.charging ? 0.45 : 0.22;
+    }
   }
 
   // Title screen backdrop: stars over a gas giant, the camera slowly turning.
@@ -549,6 +596,48 @@ export class Renderer {
       ctx.fillText(str, x, y);
     };
     const rect = (x, y, w, h, color) => { ctx.fillStyle = color.css(); ctx.fillRect(x, y, w, h); };
+    // Landing reticle: same size on screen at any distance, so the impact point is easy to read.
+    const L = m.aim_guide.landing;
+    if (L) {
+      let p = this._project(L);
+      let off = false;
+      if (p) {
+        // Off screen: pin the reticle to the edge, with an arrow toward the real spot.
+        const W = this.text.width, H = this.text.height, pad = 40 * s;
+        const cx = Math.min(Math.max(p.x, pad), W - pad), cy = Math.min(Math.max(p.y, pad + 60 * s), H - pad - 150 * s);
+        if (cx !== p.x || cy !== p.y) {
+          off = true;
+          const ang = Math.atan2(p.y - cy, p.x - cx);
+          p = { x: cx, y: cy };
+          ctx.fillStyle = (m.aim_guide.miss ? new Color(1, 0.35, 0.3) : m.aim_guide.color.lightened(0.35)).css();
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(ang) * 34 * s, cy + Math.sin(ang) * 34 * s);
+          ctx.lineTo(cx + Math.cos(ang + 0.5) * 22 * s, cy + Math.sin(ang + 0.5) * 22 * s);
+          ctx.lineTo(cx + Math.cos(ang - 0.5) * 22 * s, cy + Math.sin(ang - 0.5) * 22 * s);
+          ctx.fill();
+        }
+      }
+      if (p) {
+        const miss = m.aim_guide.miss;
+        const col = miss ? new Color(1, 0.35, 0.3) : m.aim_guide.color.lightened(0.35);
+        const on = m.aim_guide.charging;
+        const r = (on ? 18 : 13) * s * (1 + 0.12 * Math.sin(this.time * 9));
+        ctx.lineWidth = 5 * s; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 2.5 * s; ctx.strokeStyle = col.css(on ? 1 : 0.7);
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+        if (miss) {
+          // Off the map: a red X instead of cross hairs.
+          for (const [dx, dy] of [[1, 1], [1, -1]]) {
+            ctx.beginPath(); ctx.moveTo(p.x - dx * r * 0.6, p.y - dy * r * 0.6); ctx.lineTo(p.x + dx * r * 0.6, p.y + dy * r * 0.6); ctx.stroke();
+          }
+        } else {
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            ctx.beginPath(); ctx.moveTo(p.x + dx * r * 0.45, p.y + dy * r * 0.45); ctx.lineTo(p.x + dx * r * 1.5, p.y + dy * r * 1.5); ctx.stroke();
+          }
+        }
+      }
+    }
     for (const u of m.units) {
       if (!u.alive) continue;
       const p = this._project(u.position.add(u.up.mul(38)));

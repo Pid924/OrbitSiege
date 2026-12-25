@@ -22,9 +22,9 @@ export class FloatingText {
 
 // Dotted predicted flight path for the human player.
 export class AimGuide {
-  constructor() { this.points = []; this.color = new Color(1, 1, 1); }
+  constructor() { this.points = []; this.color = new Color(1, 1, 1); this.landing = null; this.miss = false; this.radius = 30; this.charging = false; }
   showPath(path, c) { this.points = path; this.color = c; }
-  clear() { this.points = []; }
+  clear() { this.points = []; this.landing = null; }
 }
 
 // Sky backdrop, generated from the match RNG so both phones draw the same sky.

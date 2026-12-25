@@ -24,6 +24,8 @@ export class CameraRig {
     this.terrain = null;
     this.pos = new V3(0, 300, -300);
     this.overview = null; // {center, radius}: zoomed far out shows the whole map
+    this.focus = false; // while charging
+    this.focusBlend = 0;
   }
 
   setup(physics, terrain, overview) {
@@ -52,7 +54,11 @@ export class CameraRig {
     const ph = this.physics;
     if (!ph) return;
     const k = Math.min(1, delta * 5);
-    this.look = this.look.lerp(this.target, this.subject && !this.subject.facing ? Math.min(1, delta * 9) : k);
+    // Charging: rise a little and pull back so the landing marker ahead is easier to read.
+    const aiming = this.focus && this.subject && this.subject.facing;
+    this.focusBlend = clamp(this.focusBlend + (aiming ? delta * 2 : -delta * 2), 0, 1);
+    const target = this.target;
+    this.look = this.look.lerp(target, this.subject && !this.subject.facing ? Math.min(1, delta * 9) : k);
     const wantUp = ph.upAt(this.look);
     this.up = this.up.lerp(wantUp, Math.min(1, delta * 3)).norm();
     if (this.subject && this.subject.facing) {
@@ -63,9 +69,11 @@ export class CameraRig {
     this.dist = lerp(this.dist, this.distGoal, Math.min(1, delta * 6));
     // While a shell flies, pull back a little so its arc stays on screen.
     const flying = this.subject && !this.subject.facing;
-    const dist = flying ? Math.max(this.dist, 320) : this.dist;
+    let dist = flying ? Math.max(this.dist, 320) : this.dist;
+    const fbs = this.focusBlend * this.focusBlend * (3 - 2 * this.focusBlend);
+    dist = lerp(dist, Math.max(dist, 340), fbs);
     const view = this.viewHeading();
-    const e = this.elev * Math.PI / 180;
+    const e = lerp(this.elev, Math.max(this.elev, 36), fbs) * Math.PI / 180;
     let back = view.mul(-Math.cos(e)).add(this.up.mul(Math.sin(e))).norm();
     const center = this.look.add(this.up.mul(12));
     // Keep the camera out of the rock: stop in front of the first solid point.

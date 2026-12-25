@@ -546,6 +546,8 @@ export class Match {
     else if (this.phase === Phase.FLYING && this.pending_strikes.length) this.camera.follow(this.pending_strikes[0].pos, null);
     else if (this.active_unit) this.camera.follow(this.active_unit.bodyCenter(), this.active_unit);
     this._updateAimGuide(guideTime);
+    const g = this.aim_guide;
+    this.camera.focus = g.charging;
   }
 
   _updateAimGuide(guideTime) {
@@ -553,8 +555,18 @@ export class Match {
     const u = this.active_unit;
     const power = u.charge > 0 ? u.charge : (this.last_power[u.unit_id] ?? 0.6);
     const vel = u.aimDir().mul(power * MAX_SPEED);
-    const color = Weapons.getDef(this.currentWeaponId()).color;
-    this.aim_guide.showPath(this.physics.simulatePath(u.muzzle(), vel, this.terrain, guideTime), color);
+    const w = Weapons.getDef(this.currentWeaponId());
+    const path = this.physics.simulatePath(u.muzzle(), vel, this.terrain, guideTime);
+    this.aim_guide.showPath(path, w.color);
+    // Where the shell would come down (only when the guide reaches that far): a big marker.
+    const end = path[path.length - 1];
+    const g = this.aim_guide;
+    const hit = path.length > 1 && this.terrain.isSolid(end);
+    const gone = path.length > 1 && !this.physics.bounds.has(end); // falls off the map
+    g.landing = hit || gone ? end : null;
+    g.miss = gone && !hit;
+    g.radius = (w.radius ?? 30) * (1 + this._eventValue('blast') / 100);
+    g.charging = u.charge > 0;
   }
 
   _beginSettling() { this.phase = Phase.SETTLING; this.settle_time = 0.8; }
