@@ -7,6 +7,7 @@ import { makeUnitModel, makeGrave, makeCrateModel } from './models.js';
 import * as Weapons from './weapons.js';
 import { V3, Color, RNG } from './util.js';
 import { Starfield } from './fx.js';
+import { FLAT } from './settings.js';
 
 const srgb = (c) => new THREE.Color().setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
@@ -486,6 +487,10 @@ export class Renderer {
   }
 
   _syncGuide(m) {
+    if (FLAT) { // 2.5D: the guide is drawn as 2D dots on the overlay (see _overlay)
+      this.guide.visible = false; this.guideEnd.visible = false; this.landing.visible = false;
+      return;
+    }
     const pts = m.aim_guide.points, n = Math.min(pts.length, 2000);
     const g = this.guide.geometry;
     const pa = g.attributes.position.array, ca = g.attributes.color.array;
@@ -603,7 +608,25 @@ export class Renderer {
     };
     const rect = (x, y, w, h, color) => { ctx.fillStyle = color.css(); ctx.fillRect(x, y, w, h); };
     // Landing reticle: same size on screen at any distance, so the impact point is easy to read.
-    const L = m.aim_guide.landing;
+    if (FLAT) {
+      // Dotted flight path like the 2D game: same-size dots fading along the path, a ring at the end.
+      const g = m.aim_guide, pts = g.points, n = pts.length;
+      for (let i = 0; i < n; i++) {
+        const p = this._project(pts[i]);
+        if (!p) continue;
+        const fade = 1 - i / Math.max(n, 1) * 0.7;
+        ctx.fillStyle = g.color.css(0.85 * fade);
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.6 * s, 0, Math.PI * 2); ctx.fill();
+      }
+      if (n > 1) {
+        const p = this._project(pts[n - 1]);
+        if (p) {
+          ctx.strokeStyle = g.color.css(0.6); ctx.lineWidth = 1.8 * s;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 7 * s, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+    }
+    const L = FLAT ? null : m.aim_guide.landing;
     if (L) {
       let p = this._project(L);
       let off = false;
